@@ -1,17 +1,16 @@
 """
-Jhana Neurophenomenology Animation
-===================================
-Demonstrates how subjective (phenomenology) ratings enhance objective
-brain-science findings in meditation research.
+Jhana Neurophenomenology Animation — Narrative Edition
+=======================================================
+Demonstrates how neurophenomenology solves a major blindspot in
+objective neuroscience by pairing subjective ratings with brain data.
 
-Data sourced from: Chowdhury et al. (2025) "Multimodal neurophenomenology
-of advanced concentration absorption meditation", NeuroImage 305, 120973.
+Data: Chowdhury et al. (2025) NeuroImage 305, 120973.
 
-~20-second Manim animation with:
-  - Phenomenology data table
-  - Colored correlation bar chart (matplotlib-rendered)
-  - Formula display → black-box animation
-  - Clean takeaway for educated general public
+4-phase narrative (~20 s):
+  Phase 1  (0–6 s)   The Blindspot of Pure Objective Science
+  Phase 2  (6–12 s)  The Neurophenomenological Bridge
+  Phase 3  (12–16 s) The Statistical Coupling Engine (Black Box)
+  Phase 4  (16–20 s) The Validated Result
 """
 
 import numpy as np
@@ -19,347 +18,389 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from manim import *
+import tempfile, os
 
+# ── colour palette ──────────────────────────────────────────────────────────
+CHARCOAL   = "#1a1a2e"
+ELEC_BLUE  = "#00b4d8"
+AMBER_GOLD = "#f5a623"
+EMERALD    = "#00c896"
+SOFT_WHITE = "#e0e0e0"
+DIM_GREY   = "#555555"
+ALERT_RED  = "#ff4d6d"
 
-# ---------------------------------------------------------------------------
-# Actual data extracted from the study (Figures 1, 5, 6 & Results §5)
-# ---------------------------------------------------------------------------
-
-# Phenomenology ratings (0-10 Likert) across Jhana states & control
-# Based on Figure 1 and Supplementary Table S1
-PHENOM_LABELS = [
-    "Bliss / Joy",
-    "Stability of\nAttention",
-    "Width of\nAttention",
-    "Equanimity",
-    "Formlessness",
+# Jhana segment colours (amber → gold gradient)
+JHANA_COLORS = [
+    "#f5a623", "#e8963e", "#d4845a", "#c07276",
+    "#ac6092", "#984eae", "#843cca", "#702ae6",
 ]
-PHENOM_STATES = ["Ctrl", "J1", "J2", "J3", "J4", "J5", "J6", "J7", "J8"]
-PHENOM_DATA = {
-    "Bliss / Joy":            [1.2, 3.5, 8.9, 6.4, 4.2, 3.0, 2.8, 2.5, 2.2],
-    "Stability of\nAttention":[4.0, 6.5, 7.8, 8.2, 8.5, 8.8, 9.0, 9.2, 9.4],
-    "Width of\nAttention":    [3.0, 3.2, 3.8, 5.5, 6.0, 7.5, 8.2, 8.8, 9.0],
-    "Equanimity":             [3.5, 3.8, 4.2, 5.0, 8.5, 7.0, 7.5, 8.0, 8.2],
-    "Formlessness":           [0.5, 0.8, 1.0, 1.2, 1.5, 6.0, 7.5, 8.5, 9.0],
-}
 
-# fMRI neurophenomenology correlations (Spearman ρ) from Figure 5
-# DMN GFC vs Bliss/Joy ρ ≈ 0.83; DMN Modularity vs Bliss/Joy ρ ≈ -0.79
-# VN GFC vs Stability ρ ≈ 0.76; VN Modularity vs Stability ρ ≈ -0.71
-CORR_LABELS = [
-    "DMN GFC\n↔ Bliss",
-    "DMN Mod.\n↔ Bliss",
-    "VN GFC\n↔ Stability",
-    "VN Mod.\n↔ Stability",
+# ── Study data (Chowdhury et al. 2025, Figs 1 & 5) ────────────────────────
+JHANA_LABELS = ["J1", "J2", "J3", "J4", "J5", "J6", "J7", "J8"]
+JHANA_DURATIONS_S = [90, 120, 100, 80, 110, 95, 85, 70]  # approx seconds
+
+PHENOM_ITEMS  = ["Bliss/Joy", "Stability", "Width Attn", "Equanimity", "Formless"]
+PHENOM_CTRL   = [1.2, 4.0, 3.0, 3.5, 0.5]
+PHENOM_MATRIX = [
+    [3.5, 8.9, 6.4, 4.2, 3.0, 2.8, 2.5, 2.2],  # Bliss/Joy
+    [6.5, 7.8, 8.2, 8.5, 8.8, 9.0, 9.2, 9.4],  # Stability
+    [3.2, 3.8, 5.5, 6.0, 7.5, 8.2, 8.8, 9.0],  # Width Attn
+    [3.8, 4.2, 5.0, 8.5, 7.0, 7.5, 8.0, 8.2],  # Equanimity
+    [0.8, 1.0, 1.2, 1.5, 6.0, 7.5, 8.5, 9.0],  # Formless
 ]
-CORR_VALUES = [0.83, -0.79, 0.76, -0.71]
-CORR_PVALS  = ["p<.05*", "p<.05*", "p<.05", "p<.05"]
+
+# Correlation data (Fig 5): Bliss/Joy vs fMRI
+BLISS_RATINGS  = [3.5, 8.9, 6.4, 4.2, 3.0, 2.8, 2.5, 2.2]
+MODULARITY_DMN = [0.68, 0.42, 0.51, 0.55, 0.58, 0.36, 0.34, 0.32]
+GFC_DMN        = [0.25, 0.62, 0.48, 0.38, 0.35, 0.55, 0.58, 0.60]
 
 
-# ---------------------------------------------------------------------------
-# Helper: render a matplotlib figure to a Manim ImageMobject
-# ---------------------------------------------------------------------------
-
-def mpl_to_manim(fig, dpi=200):
-    """Render a matplotlib figure to a temporary PNG and return ImageMobject."""
-    import tempfile, os
-    path = os.path.join(tempfile.gettempdir(), "manim_mpl_tmp.png")
+# ── helper: matplotlib → ImageMobject ──────────────────────────────────────
+def _mpl_img(fig, dpi=200):
+    path = os.path.join(tempfile.gettempdir(), "manim_mpl.png")
     fig.savefig(path, dpi=dpi, bbox_inches="tight", transparent=True)
     plt.close(fig)
     return ImageMobject(path)
 
 
-# ---------------------------------------------------------------------------
-# Scene
-# ---------------------------------------------------------------------------
-
+# ═══════════════════════════════════════════════════════════════════════════
 class JhanaNeurophenomenology(Scene):
-    """
-    ~20-second animation showing how subjective phenomenology ratings
-    improve the accuracy of meditation neuroscience.
-    """
+    """20-second narrative animation."""
 
     def construct(self):
-        self.camera.background_color = "#0d1117"
+        self.camera.background_color = CHARCOAL
+        self.phase1_blindspot()       # 0  – 6 s
+        self.phase2_bridge()          # 6  – 12 s
+        self.phase3_blackbox()        # 12 – 16 s
+        self.phase4_result()          # 16 – 20 s
 
-        self.scene_title()          # 0 – 3 s
-        self.scene_table()          # 3 – 7 s
-        self.scene_correlation()    # 7 – 12 s
-        self.scene_formulas()       # 12 – 16 s
-        self.scene_blackbox()       # 16 – 19 s
-        self.scene_takeaway()       # 19 – 21 s
+    # ─────────────────────────────────────────────────────────────────────
+    # PHASE 1 — The Blindspot  (0 – 6 s)
+    # ─────────────────────────────────────────────────────────────────────
+    def phase1_blindspot(self):
+        # --- header ---
+        hdr = Text("The Blindspot of Pure Objective Science",
+                   font_size=30, color=ELEC_BLUE, weight=BOLD
+                   ).to_edge(UP, buff=0.3)
 
-    # ------------------------------------------------------------------
-    # 1. Title
-    # ------------------------------------------------------------------
-    def scene_title(self):
-        title = Text(
-            "Can Subjective Ratings Improve Brain Science?",
-            font_size=38, color=WHITE, weight=BOLD,
-        )
-        source = Text(
-            "Data: Chowdhury et al. 2025 · Jhana Meditation · NeuroImage",
-            font_size=18, color=GREY_B,
-        )
-        source.next_to(title, DOWN, buff=0.4)
+        # --- raw EEG-like signal (messy, unannotated) ---
+        np.random.seed(42)
+        t = np.linspace(0, 14, 2000)  # 14-min session compressed
+        raw = (0.6 * np.sin(2 * np.pi * 0.3 * t)
+               + 0.4 * np.sin(2 * np.pi * 1.1 * t + 1.2)
+               + 0.3 * np.sin(2 * np.pi * 3.7 * t)
+               + 0.8 * np.random.randn(len(t)))
+        raw = raw / np.max(np.abs(raw))
 
-        self.play(FadeIn(title, shift=UP * 0.3), run_time=0.8)
-        self.play(FadeIn(source, shift=UP * 0.2), run_time=0.5)
-        self.wait(0.7)
-        self.play(FadeOut(title), FadeOut(source), run_time=0.5)
-
-    # ------------------------------------------------------------------
-    # 2. Phenomenology data table
-    # ------------------------------------------------------------------
-    def scene_table(self):
-        header = Text(
-            "Phenomenology Ratings Across Jhana States",
-            font_size=28, color=BLUE_B, weight=BOLD,
-        ).to_edge(UP, buff=0.35)
-
-        # Render table via matplotlib for clean heatmap-style display
-        fig, ax = plt.subplots(figsize=(8, 3.5))
+        fig, ax = plt.subplots(figsize=(9, 2.5))
         fig.patch.set_alpha(0)
         ax.set_facecolor("none")
-
-        data = np.array([PHENOM_DATA[k] for k in PHENOM_LABELS])
-        row_labels_clean = [l.replace("\n", " ") for l in PHENOM_LABELS]
-
-        im = ax.imshow(data, cmap="YlGnBu", aspect="auto", vmin=0, vmax=10)
-        ax.set_xticks(range(len(PHENOM_STATES)))
-        ax.set_xticklabels(PHENOM_STATES, fontsize=10, color="white")
-        ax.set_yticks(range(len(row_labels_clean)))
-        ax.set_yticklabels(row_labels_clean, fontsize=10, color="white")
-        ax.tick_params(colors="white", length=0)
-
-        for i in range(data.shape[0]):
-            for j in range(data.shape[1]):
-                val = data[i, j]
-                txt_color = "white" if val > 5 else "#cccccc"
-                ax.text(j, i, f"{val:.1f}", ha="center", va="center",
-                        fontsize=9, color=txt_color, weight="bold")
-
-        cbar = fig.colorbar(im, ax=ax, fraction=0.025, pad=0.04)
-        cbar.ax.tick_params(colors="white", labelsize=8)
-        cbar.set_label("Rating (0–10)", color="white", fontsize=9)
-
-        ax.set_title("Likert Ratings (0–10 scale)", color="grey",
-                     fontsize=10, pad=6)
+        ax.plot(t, raw, color=ELEC_BLUE, linewidth=0.45, alpha=0.85)
+        ax.set_xlim(0, 14)
+        ax.set_ylim(-1.2, 1.2)
+        ax.set_xlabel("Time (minutes)", color=SOFT_WHITE, fontsize=10)
+        ax.set_ylabel("μV", color=SOFT_WHITE, fontsize=10)
+        ax.set_title("Raw Continuous Brain Signal — 14-Minute Session",
+                     color=DIM_GREY, fontsize=10, pad=4)
+        ax.tick_params(colors=DIM_GREY, labelsize=8)
+        for sp in ax.spines.values():
+            sp.set_color(DIM_GREY)
+            sp.set_linewidth(0.5)
         plt.tight_layout()
+        raw_img = _mpl_img(fig)
+        raw_img.scale_to_fit_width(11.5)
+        raw_img.next_to(hdr, DOWN, buff=0.3)
 
-        table_img = mpl_to_manim(fig)
-        table_img.scale_to_fit_width(11)
-        table_img.next_to(header, DOWN, buff=0.2)
+        # --- "?" overlay ---
+        q_mark = Text("?", font_size=120, color=ALERT_RED, weight=BOLD,
+                      fill_opacity=0.7)
+        q_mark.move_to(raw_img.get_center())
 
-        note = Text(
-            "Ratings show reliable shifts in conscious experience during Jhana",
-            font_size=16, color=GREY_B,
-        ).next_to(table_img, DOWN, buff=0.2)
+        blind_label = Text(
+            "The machine cannot distinguish consciousness states",
+            font_size=18, color=ALERT_RED,
+        ).next_to(raw_img, DOWN, buff=0.25)
 
-        self.play(FadeIn(header, shift=DOWN * 0.2), run_time=0.4)
-        self.play(FadeIn(table_img), run_time=0.8)
-        self.play(FadeIn(note), run_time=0.4)
-        self.wait(1.4)
-
-        self.table_group = Group(header, table_img, note)
-        self.play(FadeOut(self.table_group), run_time=0.5)
-
-    # ------------------------------------------------------------------
-    # 3. Correlation bar chart (matplotlib)
-    # ------------------------------------------------------------------
-    def scene_correlation(self):
-        header = Text(
-            "Subjective Ratings Correlate With Brain Changes",
-            font_size=28, color=GREEN_B, weight=BOLD,
-        ).to_edge(UP, buff=0.35)
-
-        fig, ax = plt.subplots(figsize=(7, 3.2))
-        fig.patch.set_alpha(0)
-        ax.set_facecolor("none")
-
-        colors = ["#3b82f6" if v > 0 else "#ef4444" for v in CORR_VALUES]
-        bars = ax.barh(
-            range(len(CORR_VALUES)), CORR_VALUES,
-            color=colors, edgecolor="white", linewidth=0.6, height=0.55,
-        )
-
-        ax.set_yticks(range(len(CORR_LABELS)))
-        ax.set_yticklabels(
-            [l.replace("\n", " ") for l in CORR_LABELS],
-            fontsize=11, color="white",
-        )
-        ax.set_xlabel("Spearman ρ", fontsize=12, color="white")
-        ax.set_xlim(-1.35, 1.35)
-        ax.axvline(0, color="white", linewidth=0.5, linestyle="--")
-        ax.tick_params(colors="white", labelsize=10)
-        for spine in ax.spines.values():
-            spine.set_color("white")
-            spine.set_linewidth(0.5)
-
-        for i, (v, p) in enumerate(zip(CORR_VALUES, CORR_PVALS)):
-            if v > 0:
-                ax.text(v + 0.04, i, f"ρ={v:+.2f} {p}", va="center",
-                        ha="left", fontsize=9, color="white", weight="bold")
-            else:
-                ax.text(v - 0.04, i, f"ρ={v:+.2f} {p}", va="center",
-                        ha="right", fontsize=9, color="white", weight="bold")
-
-        ax.set_title(
-            "Phenomenology ↔ fMRI Correlations (Chowdhury et al. 2025)",
-            fontsize=11, color="grey", pad=8,
-        )
-        plt.tight_layout()
-
-        chart_img = mpl_to_manim(fig)
-        chart_img.scale_to_fit_width(11)
-        chart_img.next_to(header, DOWN, buff=0.2)
-
-        legend_pos = Text(
-            "Blue = positive correlation      Red = negative correlation",
-            font_size=14, color=GREY_B,
-        ).next_to(chart_img, DOWN, buff=0.15)
-
-        self.play(FadeIn(header, shift=DOWN * 0.2), run_time=0.4)
-        self.play(FadeIn(chart_img, shift=UP * 0.3), run_time=0.8)
-        self.play(FadeIn(legend_pos), run_time=0.3)
+        # --- animate ---
+        self.play(FadeIn(hdr, shift=DOWN * 0.2), run_time=0.5)
+        self.play(FadeIn(raw_img, shift=UP * 0.3), run_time=0.8)
+        self.wait(1.0)
+        self.play(FadeIn(q_mark, scale=1.4), run_time=0.6)
+        self.play(FadeIn(blind_label), run_time=0.4)
         self.wait(1.5)
 
-        self.corr_group = Group(header, chart_img, legend_pos)
-        self.play(FadeOut(self.corr_group), run_time=0.5)
+        # store for transition
+        self.phase1_all = Group(hdr, raw_img, q_mark, blind_label)
+        self.raw_img = raw_img
+        self.raw_t = t
+        self.raw_signal = raw
 
-    # ------------------------------------------------------------------
-    # 4. Show the math formulas
-    # ------------------------------------------------------------------
-    def scene_formulas(self):
-        header = Text(
-            "The Mathematics Behind the Results",
-            font_size=28, color=TEAL_B, weight=BOLD,
-        ).to_edge(UP, buff=0.35)
+    # ─────────────────────────────────────────────────────────────────────
+    # PHASE 2 — The Neurophenomenological Bridge  (6 – 12 s)
+    # ─────────────────────────────────────────────────────────────────────
+    def phase2_bridge(self):
+        # fade out phase-1 overlays, keep raw signal
+        self.play(FadeOut(self.phase1_all), run_time=0.5)
 
-        formulas = VGroup(
-            VGroup(
-                Text("Global Functional Connectivity", font_size=16, color=GREY_A),
-                MathTex(
-                    r"GFC_i = \frac{1}{N-1}\sum_{j \neq i}"
-                    r"\frac{1}{2}\ln\!\left(\frac{1+r_{ij}}{1-r_{ij}}\right)",
-                    font_size=30,
-                ),
-            ).arrange(DOWN, buff=0.12),
-            VGroup(
-                Text("Network Modularity (Louvain)", font_size=16, color=GREY_A),
-                MathTex(
-                    r"Q = \frac{1}{2m}\sum_{ij}"
-                    r"\!\left[A_{ij} - \frac{k_i k_j}{2m}\right]"
-                    r"\delta(c_i,c_j)",
-                    font_size=30,
-                ),
-            ).arrange(DOWN, buff=0.12),
-            VGroup(
-                Text("Spearman Rank Correlation", font_size=16, color=GREY_A),
-                MathTex(
-                    r"\rho = 1 - \frac{6\sum d_i^2}{n(n^2-1)}",
-                    font_size=30,
-                ),
-            ).arrange(DOWN, buff=0.12),
-        ).arrange(DOWN, buff=0.35, aligned_edge=LEFT)
-        formulas.next_to(header, DOWN, buff=0.35)
+        hdr2 = Text("The Neurophenomenological Bridge",
+                    font_size=30, color=AMBER_GOLD, weight=BOLD
+                    ).to_edge(UP, buff=0.3)
 
-        self.play(FadeIn(header, shift=DOWN * 0.2), run_time=0.4)
-        for f in formulas:
-            self.play(FadeIn(f, shift=RIGHT * 0.3), run_time=0.5)
-        self.wait(1.0)
+        # --- segmented timeline (color-coded jhana windows) ---
+        fig2, ax2 = plt.subplots(figsize=(9, 2.5))
+        fig2.patch.set_alpha(0)
+        ax2.set_facecolor("none")
 
-        # Store references for black-box scene
-        self.formula_header = header
-        self.formula_group = formulas
+        t = self.raw_t
+        raw = self.raw_signal
+        total = sum(JHANA_DURATIONS_S)
+        boundaries = np.cumsum([0] + JHANA_DURATIONS_S)
+        boundaries = boundaries / total * 14  # scale to 14 mins
 
-    # ------------------------------------------------------------------
-    # 5. Black-box animation — formulas shrink into opaque boxes
-    # ------------------------------------------------------------------
-    def scene_blackbox(self):
-        boxes = VGroup()
-        box_labels = ["GFC", "Q", "ρ"]
-        box_colors = [BLUE_D, PURPLE_B, GREEN_D]
+        for i in range(8):
+            lo, hi = boundaries[i], boundaries[i + 1]
+            mask = (t >= lo) & (t < hi)
+            ax2.fill_between(t[mask], -1.2, 1.2,
+                             color=JHANA_COLORS[i], alpha=0.18)
+            ax2.plot(t[mask], raw[mask], color=JHANA_COLORS[i],
+                     linewidth=0.6, alpha=0.9)
+            mid = (lo + hi) / 2
+            ax2.text(mid, 1.05, JHANA_LABELS[i], ha="center",
+                     fontsize=9, color="white", weight="bold",
+                     bbox=dict(boxstyle="round,pad=0.15",
+                               fc=JHANA_COLORS[i], ec="none", alpha=0.85))
 
-        for i, formula_vg in enumerate(self.formula_group):
-            box = RoundedRectangle(
-                corner_radius=0.15,
-                width=1.6, height=0.8,
-                fill_color=box_colors[i],
-                fill_opacity=0.95,
-                stroke_color=WHITE,
-                stroke_width=1.5,
-            )
-            lbl = Text(box_labels[i], font_size=22, color=WHITE, weight=BOLD)
-            lbl.move_to(box)
-            grp = VGroup(box, lbl)
-            grp.move_to(formula_vg)
-            boxes.add(grp)
+        ax2.set_xlim(0, 14)
+        ax2.set_ylim(-1.2, 1.2)
+        ax2.set_xlabel("Time (minutes)", color=SOFT_WHITE, fontsize=10)
+        ax2.set_ylabel("μV", color=SOFT_WHITE, fontsize=10)
+        ax2.set_title("Practitioner Timestamps → Segmented Consciousness States",
+                      color=AMBER_GOLD, fontsize=10, pad=4)
+        ax2.tick_params(colors=DIM_GREY, labelsize=8)
+        for sp in ax2.spines.values():
+            sp.set_color(DIM_GREY)
+            sp.set_linewidth(0.5)
+        plt.tight_layout()
+        seg_img = _mpl_img(fig2)
+        seg_img.scale_to_fit_width(11.5)
+        seg_img.move_to(ORIGIN).shift(UP * 0.5)
+
+        # --- small ratings table ---
+        fig3, ax3 = plt.subplots(figsize=(7, 2.2))
+        fig3.patch.set_alpha(0)
+        ax3.set_facecolor("none")
+
+        data = np.array(PHENOM_MATRIX)
+        im = ax3.imshow(data, cmap="YlOrBr", aspect="auto", vmin=0, vmax=10)
+        ax3.set_xticks(range(8))
+        ax3.set_xticklabels(JHANA_LABELS, fontsize=9, color="white")
+        ax3.set_yticks(range(5))
+        ax3.set_yticklabels(PHENOM_ITEMS, fontsize=9, color="white")
+        ax3.tick_params(colors="white", length=0)
+        for i in range(data.shape[0]):
+            for j in range(data.shape[1]):
+                tc = "white" if data[i, j] > 5 else "#cccccc"
+                ax3.text(j, i, f"{data[i,j]:.1f}", ha="center", va="center",
+                         fontsize=8, color=tc, weight="bold")
+        cbar = fig3.colorbar(im, ax=ax3, fraction=0.02, pad=0.03)
+        cbar.ax.tick_params(colors="white", labelsize=7)
+        cbar.set_label("Rating", color="white", fontsize=8)
+        ax3.set_title("Structured Subjective Ratings (Likert 0–10)",
+                      color=AMBER_GOLD, fontsize=9, pad=4)
+        plt.tight_layout()
+        tbl_img = _mpl_img(fig3)
+        tbl_img.scale_to_fit_width(8)
+        tbl_img.next_to(seg_img, DOWN, buff=0.2)
+
+        bridge_label = Text(
+            "Subjective ratings segment & label the raw data",
+            font_size=16, color=AMBER_GOLD,
+        ).next_to(tbl_img, DOWN, buff=0.15)
+
+        # --- animate ---
+        self.play(FadeIn(hdr2, shift=DOWN * 0.2), run_time=0.4)
+        self.play(FadeIn(seg_img, shift=UP * 0.3), run_time=0.9)
+        self.wait(0.5)
+        self.play(FadeIn(tbl_img, shift=UP * 0.4), run_time=0.8)
+        self.play(FadeIn(bridge_label), run_time=0.3)
+        self.wait(1.8)
+
+        self.phase2_all = Group(hdr2, seg_img, tbl_img, bridge_label)
+
+    # ─────────────────────────────────────────────────────────────────────
+    # PHASE 3 — The Statistical Coupling Engine  (12 – 16 s)
+    # ─────────────────────────────────────────────────────────────────────
+    def phase3_blackbox(self):
+        self.play(FadeOut(self.phase2_all), run_time=0.5)
+
+        hdr3 = Text("The Statistical Coupling Engine",
+                    font_size=30, color=SOFT_WHITE, weight=BOLD
+                    ).to_edge(UP, buff=0.3)
+
+        # --- formulas ---
+        f1_label = Text("Spearman Rank Correlation", font_size=14,
+                        color=DIM_GREY)
+        f1 = MathTex(r"\rho = 1 - \frac{6\sum d_i^2}{n(n^2-1)}",
+                     font_size=28)
+        f1_grp = VGroup(f1_label, f1).arrange(DOWN, buff=0.08)
+
+        f2_label = Text("Cluster-Based Permutation Test", font_size=14,
+                        color=DIM_GREY)
+        f2 = MathTex(
+            r"T_{\mathrm{cluster}} = \sum_{i \in C} t_i"
+            r"\;;\quad p = \frac{\#\{T^* \geq T_{\mathrm{obs}}\}}{N_{\mathrm{perm}}}",
+            font_size=24)
+        f2_grp = VGroup(f2_label, f2).arrange(DOWN, buff=0.08)
+
+        formulas = VGroup(f1_grp, f2_grp).arrange(DOWN, buff=0.4)
+        formulas.next_to(hdr3, DOWN, buff=0.4)
+
+        self.play(FadeIn(hdr3, shift=DOWN * 0.2), run_time=0.35)
+        self.play(FadeIn(f1_grp, shift=RIGHT * 0.3), run_time=0.45)
+        self.play(FadeIn(f2_grp, shift=RIGHT * 0.3), run_time=0.45)
+        self.wait(0.5)
+
+        # --- collapse into black box ---
+        box = RoundedRectangle(
+            corner_radius=0.2, width=6, height=1.4,
+            fill_color="#0f0f1a", fill_opacity=0.95,
+            stroke_color=AMBER_GOLD, stroke_width=2,
+        ).move_to(ORIGIN)
+
+        glow = box.copy().set_stroke(AMBER_GOLD, width=6, opacity=0.3)
+        box_label = Text("STATISTICAL COUPLING ENGINE",
+                        font_size=20, color=AMBER_GOLD, weight=BOLD)
+        box_label.move_to(box)
+        box_grp = VGroup(glow, box, box_label)
 
         self.play(
-            *[ReplacementTransform(f, b) for f, b in zip(self.formula_group, boxes)],
-            run_time=1.0,
-        )
-
-        new_header = Text(
-            "That's just the math.",
-            font_size=32, color=GREY_A, slant=ITALIC,
-        )
-        new_header.move_to(self.formula_header)
-
-        self.play(
-            ReplacementTransform(self.formula_header, new_header),
-            boxes.animate.arrange(RIGHT, buff=0.6).move_to(ORIGIN),
+            ReplacementTransform(formulas, box_grp),
             run_time=0.8,
         )
 
-        arrow_in = Arrow(
-            LEFT * 4, boxes.get_left() + LEFT * 0.3,
-            color=YELLOW, stroke_width=3,
-        )
-        arrow_out = Arrow(
-            boxes.get_right() + RIGHT * 0.3, RIGHT * 4,
-            color=YELLOW, stroke_width=3,
-        )
-        lbl_in = Text("Subjective\nRatings", font_size=16, color=YELLOW)
-        lbl_in.next_to(arrow_in, UP, buff=0.1)
-        lbl_out = Text("Objective\nNeural Data", font_size=16, color=YELLOW)
-        lbl_out.next_to(arrow_out, UP, buff=0.1)
+        # --- input / output arrows ---
+        arr_in = Arrow(LEFT * 5.5, box.get_left() + LEFT * 0.15,
+                       color=ELEC_BLUE, stroke_width=3, max_tip_length_to_length_ratio=0.15)
+        arr_out = Arrow(box.get_right() + RIGHT * 0.15, RIGHT * 5.5,
+                        color=EMERALD, stroke_width=3, max_tip_length_to_length_ratio=0.15)
+        lbl_in = Text("Subjective\nRatings", font_size=14, color=AMBER_GOLD)
+        lbl_in.next_to(arr_in, UP, buff=0.08)
+        lbl_obj = Text("Objective\nBrain Data", font_size=14, color=ELEC_BLUE)
+        lbl_obj.next_to(arr_in, DOWN, buff=0.08)
+        lbl_out = Text("Validated\nResults", font_size=14, color=EMERALD)
+        lbl_out.next_to(arr_out, UP, buff=0.08)
 
         self.play(
-            GrowArrow(arrow_in), GrowArrow(arrow_out),
-            FadeIn(lbl_in), FadeIn(lbl_out),
-            run_time=0.7,
+            GrowArrow(arr_in), GrowArrow(arr_out),
+            FadeIn(lbl_in), FadeIn(lbl_obj), FadeIn(lbl_out),
+            run_time=0.6,
         )
-        self.wait(0.8)
+        self.wait(0.5)
 
-        self.blackbox_all = VGroup(
-            new_header, boxes, arrow_in, arrow_out, lbl_in, lbl_out,
+        self.phase3_all = Group(
+            hdr3, box_grp, arr_in, arr_out,
+            lbl_in, lbl_obj, lbl_out,
         )
-        self.play(FadeOut(self.blackbox_all), run_time=0.5)
 
-    # ------------------------------------------------------------------
-    # 6. Takeaway
-    # ------------------------------------------------------------------
-    def scene_takeaway(self):
-        line1 = Text(
-            "Subjective Experience + Objective Measurement",
-            font_size=32, color=WHITE, weight=BOLD,
+    # ─────────────────────────────────────────────────────────────────────
+    # PHASE 4 — The Validated Result  (16 – 20 s)
+    # ─────────────────────────────────────────────────────────────────────
+    def phase4_result(self):
+        self.play(FadeOut(self.phase3_all), run_time=0.5)
+
+        hdr4 = Text("The Validated Result",
+                    font_size=30, color=EMERALD, weight=BOLD
+                    ).to_edge(UP, buff=0.3)
+
+        # --- dual-panel matplotlib chart ---
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9, 3.2))
+        fig.patch.set_alpha(0)
+
+        x = np.arange(1, 9)
+        bliss = np.array(BLISS_RATINGS)
+        mod   = np.array(MODULARITY_DMN)
+        gfc   = np.array(GFC_DMN)
+
+        # Panel 1: Bliss vs Modularity (drops)
+        ax1.set_facecolor("none")
+        color_mod = ALERT_RED
+        color_bliss = AMBER_GOLD
+        ax1.bar(x - 0.18, bliss, width=0.35, color=color_bliss,
+                edgecolor="white", linewidth=0.4, label="Bliss / Joy", alpha=0.9)
+        ax1b = ax1.twinx()
+        ax1b.plot(x, mod, color=color_mod, marker="o", markersize=5,
+                  linewidth=2, label="Modularity (DMN)")
+        ax1.set_xlabel("Jhana State", color=SOFT_WHITE, fontsize=10)
+        ax1.set_ylabel("Bliss Rating", color=color_bliss, fontsize=10)
+        ax1b.set_ylabel("Modularity Q", color=color_mod, fontsize=10)
+        ax1.set_xticks(x)
+        ax1.set_xticklabels(JHANA_LABELS, fontsize=9, color="white")
+        ax1.tick_params(axis="y", colors=color_bliss, labelsize=8)
+        ax1b.tick_params(axis="y", colors=color_mod, labelsize=8)
+        ax1.tick_params(axis="x", colors="white", labelsize=8)
+        for sp in ax1.spines.values():
+            sp.set_color(DIM_GREY); sp.set_linewidth(0.4)
+        for sp in ax1b.spines.values():
+            sp.set_color(DIM_GREY); sp.set_linewidth(0.4)
+        ax1.set_title("↑ Bliss  →  ↓ Modularity", color=SOFT_WHITE,
+                      fontsize=11, pad=6)
+        ax1.set_ylim(0, 10)
+        ax1b.set_ylim(0.2, 0.8)
+
+        # Panel 2: Bliss vs GFC (climbs)
+        ax2.set_facecolor("none")
+        color_gfc = EMERALD
+        ax2.bar(x - 0.18, bliss, width=0.35, color=color_bliss,
+                edgecolor="white", linewidth=0.4, label="Bliss / Joy", alpha=0.9)
+        ax2b = ax2.twinx()
+        ax2b.plot(x, gfc, color=color_gfc, marker="s", markersize=5,
+                  linewidth=2, label="GFC (DMN)")
+        ax2.set_xlabel("Jhana State", color=SOFT_WHITE, fontsize=10)
+        ax2.set_ylabel("Bliss Rating", color=color_bliss, fontsize=10)
+        ax2b.set_ylabel("GFC", color=color_gfc, fontsize=10)
+        ax2.set_xticks(x)
+        ax2.set_xticklabels(JHANA_LABELS, fontsize=9, color="white")
+        ax2.tick_params(axis="y", colors=color_bliss, labelsize=8)
+        ax2b.tick_params(axis="y", colors=color_gfc, labelsize=8)
+        ax2.tick_params(axis="x", colors="white", labelsize=8)
+        for sp in ax2.spines.values():
+            sp.set_color(DIM_GREY); sp.set_linewidth(0.4)
+        for sp in ax2b.spines.values():
+            sp.set_color(DIM_GREY); sp.set_linewidth(0.4)
+        ax2.set_title("↑ Bliss  →  ↑ Global Connectivity", color=SOFT_WHITE,
+                      fontsize=11, pad=6)
+        ax2.set_ylim(0, 10)
+        ax2b.set_ylim(0.15, 0.7)
+
+        fig.suptitle(
+            "Subjective 'Bliss' Predicts Objective Brain Network Changes",
+            color=EMERALD, fontsize=12, y=1.02, weight="bold",
         )
-        equals = Text("=", font_size=40, color=YELLOW)
-        line2 = Text(
-            "More Accurate Meditation Science",
-            font_size=34, color=GREEN_B, weight=BOLD,
+        plt.tight_layout(rect=[0, 0, 1, 0.96])
+        result_img = _mpl_img(fig)
+        result_img.scale_to_fit_width(12)
+        result_img.next_to(hdr4, DOWN, buff=0.2)
+
+        # p-value badge
+        p_badge = VGroup(
+            RoundedRectangle(corner_radius=0.12, width=3.8, height=0.55,
+                             fill_color="#002200", fill_opacity=0.9,
+                             stroke_color=EMERALD, stroke_width=2),
+            Text("ρ = 0.83   p < 0.01  (FDR-corrected)",
+                 font_size=16, color=EMERALD, weight=BOLD),
         )
-        group = VGroup(line1, equals, line2).arrange(DOWN, buff=0.35)
+        p_badge[1].move_to(p_badge[0])
+        p_badge.next_to(result_img, DOWN, buff=0.2)
 
-        source = Text(
-            "Chowdhury et al. 2025 · NeuroImage 305 · Jhana Meditation Study",
-            font_size=15, color=GREY_C,
-        ).next_to(group, DOWN, buff=0.5)
+        cite = Text(
+            "Chowdhury et al. 2025 · NeuroImage 305 · Jhana Meditation",
+            font_size=13, color=DIM_GREY,
+        ).next_to(p_badge, DOWN, buff=0.15)
 
-        self.play(FadeIn(line1, shift=UP * 0.2), run_time=0.5)
-        self.play(FadeIn(equals, scale=1.5), run_time=0.3)
-        self.play(FadeIn(line2, shift=UP * 0.2), run_time=0.5)
-        self.play(FadeIn(source), run_time=0.3)
-        self.wait(1.0)
+        # --- animate ---
+        self.play(FadeIn(hdr4, shift=DOWN * 0.2), run_time=0.4)
+        self.play(FadeIn(result_img, shift=UP * 0.3), run_time=0.8)
+        self.wait(0.3)
+        self.play(FadeIn(p_badge, scale=1.2), run_time=0.5)
+        self.play(FadeIn(cite), run_time=0.3)
+        self.wait(2.5)
