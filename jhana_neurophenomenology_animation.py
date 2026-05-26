@@ -56,7 +56,7 @@ GFC_DMN        = [0.25, 0.62, 0.48, 0.38, 0.35, 0.55, 0.58, 0.60]
 
 
 # ── helper: matplotlib → ImageMobject ──────────────────────────────────────
-def _mpl_img(fig, dpi=200):
+def _mpl_img(fig, dpi=300):
     path = os.path.join(tempfile.gettempdir(), "manim_mpl.png")
     fig.savefig(path, dpi=dpi, bbox_inches="tight", transparent=True)
     plt.close(fig)
@@ -81,7 +81,7 @@ class JhanaNeurophenomenology(Scene):
         # --- header ---
         hdr = Text("The Blindspot of Pure Objective Science",
                    font_size=30, color=ELEC_BLUE, weight=BOLD
-                   ).to_edge(UP, buff=0.3)
+                   ).to_edge(UP, buff=0.4)
 
         # --- raw EEG-like signal (messy, unannotated) ---
         np.random.seed(42)
@@ -95,31 +95,37 @@ class JhanaNeurophenomenology(Scene):
         fig, ax = plt.subplots(figsize=(9, 2.5))
         fig.patch.set_alpha(0)
         ax.set_facecolor("none")
-        ax.plot(t, raw, color=ELEC_BLUE, linewidth=0.45, alpha=0.85)
+        # Cool neon glow effect
+        for lw, a in [(1.0, 0.8), (3.0, 0.3), (6.0, 0.1)]:
+            ax.plot(t, raw, color=ELEC_BLUE, linewidth=lw, alpha=a)
+        
         ax.set_xlim(0, 14)
-        ax.set_ylim(-1.2, 1.2)
+        ax.set_ylim(-1.4, 1.4)
         ax.set_xlabel("Time (minutes)", color=SOFT_WHITE, fontsize=10)
         ax.set_ylabel("μV", color=SOFT_WHITE, fontsize=10)
         ax.set_title("Raw Continuous Brain Signal — 14-Minute Session",
-                     color=DIM_GREY, fontsize=10, pad=4)
+                     color=DIM_GREY, fontsize=10, pad=8)
         ax.tick_params(colors=DIM_GREY, labelsize=8)
         for sp in ax.spines.values():
             sp.set_color(DIM_GREY)
             sp.set_linewidth(0.5)
         plt.tight_layout()
+        
         raw_img = _mpl_img(fig)
         raw_img.scale_to_fit_width(11.5)
-        raw_img.next_to(hdr, DOWN, buff=0.3)
+        # Apply 2.5D tilt
+        raw_img.rotate(axis=RIGHT, angle=12*DEGREES).rotate(axis=UP, angle=6*DEGREES)
+        raw_img.next_to(hdr, DOWN, buff=0.6)
 
         # --- "?" overlay ---
         q_mark = Text("?", font_size=120, color=ALERT_RED, weight=BOLD,
-                      fill_opacity=0.7)
-        q_mark.move_to(raw_img.get_center())
+                      fill_opacity=0.85)
+        q_mark.move_to(raw_img.get_center()).shift(UP*0.2)
 
         blind_label = Text(
             "The machine cannot distinguish consciousness states",
             font_size=18, color=ALERT_RED,
-        ).next_to(raw_img, DOWN, buff=0.25)
+        ).next_to(raw_img, DOWN, buff=0.5)
 
         # --- animate ---
         self.play(FadeIn(hdr, shift=DOWN * 0.2), run_time=0.5)
@@ -159,31 +165,38 @@ class JhanaNeurophenomenology(Scene):
 
         for i in range(8):
             lo, hi = boundaries[i], boundaries[i + 1]
-            mask = (t >= lo) & (t < hi)
-            ax2.fill_between(t[mask], -1.2, 1.2,
-                             color=JHANA_COLORS[i], alpha=0.18)
-            ax2.plot(t[mask], raw[mask], color=JHANA_COLORS[i],
-                     linewidth=0.6, alpha=0.9)
+            # Use smaller step to ensure no visible gaps between fills
+            mask = (t >= lo) & (t <= hi)
+            ax2.fill_between(t[mask], -1.3, 1.3,
+                             color=JHANA_COLORS[i], alpha=0.25)
+            # Neon phase colored signal
+            for lw, a in [(1.0, 0.9), (3.0, 0.4), (5.0, 0.15)]:
+                ax2.plot(t[mask], raw[mask], color=JHANA_COLORS[i],
+                         linewidth=lw, alpha=a)
+            
             mid = (lo + hi) / 2
-            ax2.text(mid, 1.05, JHANA_LABELS[i], ha="center",
+            ax2.text(mid, 1.15, JHANA_LABELS[i], ha="center",
                      fontsize=9, color="white", weight="bold",
-                     bbox=dict(boxstyle="round,pad=0.15",
-                               fc=JHANA_COLORS[i], ec="none", alpha=0.85))
+                     bbox=dict(boxstyle="round,pad=0.2",
+                               fc=JHANA_COLORS[i], ec="none", alpha=0.9))
 
         ax2.set_xlim(0, 14)
-        ax2.set_ylim(-1.2, 1.2)
+        ax2.set_ylim(-1.4, 1.4)
         ax2.set_xlabel("Time (minutes)", color=SOFT_WHITE, fontsize=10)
         ax2.set_ylabel("μV", color=SOFT_WHITE, fontsize=10)
         ax2.set_title("Practitioner Timestamps → Segmented Consciousness States",
-                      color=AMBER_GOLD, fontsize=10, pad=4)
+                      color=AMBER_GOLD, fontsize=10, pad=8)
         ax2.tick_params(colors=DIM_GREY, labelsize=8)
         for sp in ax2.spines.values():
             sp.set_color(DIM_GREY)
             sp.set_linewidth(0.5)
         plt.tight_layout()
+        
         seg_img = _mpl_img(fig2)
         seg_img.scale_to_fit_width(11.5)
-        seg_img.move_to(ORIGIN).shift(UP * 0.5)
+        # Apply 2.5D tilt
+        seg_img.rotate(axis=RIGHT, angle=12*DEGREES).rotate(axis=UP, angle=6*DEGREES)
+        seg_img.move_to(ORIGIN).shift(UP * 0.7)
 
         # --- small ratings table ---
         fig3, ax3 = plt.subplots(figsize=(7, 2.2))
@@ -191,7 +204,7 @@ class JhanaNeurophenomenology(Scene):
         ax3.set_facecolor("none")
 
         data = np.array(PHENOM_MATRIX)
-        im = ax3.imshow(data, cmap="YlOrBr", aspect="auto", vmin=0, vmax=10)
+        im = ax3.imshow(data, cmap="YlOrBr", aspect="auto", vmin=0, vmax=10, alpha=0.9)
         ax3.set_xticks(range(8))
         ax3.set_xticklabels(JHANA_LABELS, fontsize=9, color="white")
         ax3.set_yticks(range(5))
@@ -199,23 +212,25 @@ class JhanaNeurophenomenology(Scene):
         ax3.tick_params(colors="white", length=0)
         for i in range(data.shape[0]):
             for j in range(data.shape[1]):
-                tc = "white" if data[i, j] > 5 else "#cccccc"
+                tc = "white" if data[i, j] > 5 else "black"
                 ax3.text(j, i, f"{data[i,j]:.1f}", ha="center", va="center",
                          fontsize=8, color=tc, weight="bold")
         cbar = fig3.colorbar(im, ax=ax3, fraction=0.02, pad=0.03)
         cbar.ax.tick_params(colors="white", labelsize=7)
         cbar.set_label("Rating", color="white", fontsize=8)
         ax3.set_title("Structured Subjective Ratings (Likert 0–10)",
-                      color=AMBER_GOLD, fontsize=9, pad=4)
+                      color=AMBER_GOLD, fontsize=9, pad=8)
         plt.tight_layout()
+        
         tbl_img = _mpl_img(fig3)
         tbl_img.scale_to_fit_width(8)
-        tbl_img.next_to(seg_img, DOWN, buff=0.2)
+        tbl_img.rotate(axis=RIGHT, angle=12*DEGREES).rotate(axis=UP, angle=6*DEGREES)
+        tbl_img.next_to(seg_img, DOWN, buff=0.4)
 
         bridge_label = Text(
             "Subjective ratings segment & label the raw data",
             font_size=16, color=AMBER_GOLD,
-        ).next_to(tbl_img, DOWN, buff=0.15)
+        ).next_to(tbl_img, DOWN, buff=0.3)
 
         # --- animate ---
         self.play(FadeIn(hdr2, shift=DOWN * 0.2), run_time=0.4)
@@ -235,25 +250,22 @@ class JhanaNeurophenomenology(Scene):
 
         hdr3 = Text("The Statistical Coupling Engine",
                     font_size=30, color=SOFT_WHITE, weight=BOLD
-                    ).to_edge(UP, buff=0.3)
+                    ).to_edge(UP, buff=0.4)
 
         # --- formulas ---
-        f1_label = Text("Spearman Rank Correlation", font_size=14,
-                        color=DIM_GREY)
-        f1 = MathTex(r"\rho = 1 - \frac{6\sum d_i^2}{n(n^2-1)}",
-                     font_size=28)
-        f1_grp = VGroup(f1_label, f1).arrange(DOWN, buff=0.08)
+        f1_label = Text("Spearman Rank Correlation", font_size=16, color=DIM_GREY)
+        f1 = MathTex(r"\rho = 1 - \frac{6\sum d_i^2}{n(n^2-1)}", font_size=32)
+        f1_grp = VGroup(f1_label, f1).arrange(DOWN, buff=0.15)
 
-        f2_label = Text("Cluster-Based Permutation Test", font_size=14,
-                        color=DIM_GREY)
+        f2_label = Text("Cluster-Based Permutation Test", font_size=16, color=DIM_GREY)
         f2 = MathTex(
             r"T_{\mathrm{cluster}} = \sum_{i \in C} t_i"
             r"\;;\quad p = \frac{\#\{T^* \geq T_{\mathrm{obs}}\}}{N_{\mathrm{perm}}}",
-            font_size=24)
-        f2_grp = VGroup(f2_label, f2).arrange(DOWN, buff=0.08)
+            font_size=28)
+        f2_grp = VGroup(f2_label, f2).arrange(DOWN, buff=0.15)
 
-        formulas = VGroup(f1_grp, f2_grp).arrange(DOWN, buff=0.4)
-        formulas.next_to(hdr3, DOWN, buff=0.4)
+        formulas = VGroup(f1_grp, f2_grp).arrange(DOWN, buff=0.6)
+        formulas.next_to(hdr3, DOWN, buff=0.7)
 
         self.play(FadeIn(hdr3, shift=DOWN * 0.2), run_time=0.35)
         self.play(FadeIn(f1_grp, shift=RIGHT * 0.3), run_time=0.45)
@@ -262,16 +274,19 @@ class JhanaNeurophenomenology(Scene):
 
         # --- collapse into black box ---
         box = RoundedRectangle(
-            corner_radius=0.2, width=6, height=1.4,
+            corner_radius=0.2, width=6.5, height=1.6,
             fill_color="#0f0f1a", fill_opacity=0.95,
             stroke_color=AMBER_GOLD, stroke_width=2,
         ).move_to(ORIGIN)
 
-        glow = box.copy().set_stroke(AMBER_GOLD, width=6, opacity=0.3)
+        glow = box.copy().set_stroke(AMBER_GOLD, width=12, opacity=0.3)
         box_label = Text("STATISTICAL COUPLING ENGINE",
-                        font_size=20, color=AMBER_GOLD, weight=BOLD)
+                        font_size=22, color=AMBER_GOLD, weight=BOLD)
         box_label.move_to(box)
         box_grp = VGroup(glow, box, box_label)
+
+        # Give it the 2.5D tilt to match
+        box_grp.rotate(axis=RIGHT, angle=12*DEGREES).rotate(axis=UP, angle=6*DEGREES)
 
         self.play(
             ReplacementTransform(formulas, box_grp),
@@ -280,15 +295,15 @@ class JhanaNeurophenomenology(Scene):
 
         # --- input / output arrows ---
         arr_in = Arrow(LEFT * 5.5, box.get_left() + LEFT * 0.15,
-                       color=ELEC_BLUE, stroke_width=3, max_tip_length_to_length_ratio=0.15)
+                       color=ELEC_BLUE, stroke_width=4, max_tip_length_to_length_ratio=0.15)
         arr_out = Arrow(box.get_right() + RIGHT * 0.15, RIGHT * 5.5,
-                        color=EMERALD, stroke_width=3, max_tip_length_to_length_ratio=0.15)
-        lbl_in = Text("Subjective\nRatings", font_size=14, color=AMBER_GOLD)
-        lbl_in.next_to(arr_in, UP, buff=0.08)
-        lbl_obj = Text("Objective\nBrain Data", font_size=14, color=ELEC_BLUE)
-        lbl_obj.next_to(arr_in, DOWN, buff=0.08)
-        lbl_out = Text("Validated\nResults", font_size=14, color=EMERALD)
-        lbl_out.next_to(arr_out, UP, buff=0.08)
+                        color=EMERALD, stroke_width=4, max_tip_length_to_length_ratio=0.15)
+        lbl_in = Text("Subjective\nRatings", font_size=16, color=AMBER_GOLD)
+        lbl_in.next_to(arr_in, UP, buff=0.15)
+        lbl_obj = Text("Objective\nBrain Data", font_size=16, color=ELEC_BLUE)
+        lbl_obj.next_to(arr_in, DOWN, buff=0.15)
+        lbl_out = Text("Validated\nResults", font_size=16, color=EMERALD)
+        lbl_out.next_to(arr_out, UP, buff=0.15)
 
         self.play(
             GrowArrow(arr_in), GrowArrow(arr_out),
@@ -325,11 +340,13 @@ class JhanaNeurophenomenology(Scene):
         ax1.set_facecolor("none")
         color_mod = ALERT_RED
         color_bliss = AMBER_GOLD
+        # Enhance Bar chart visualization (slight shadow/glow)
         ax1.bar(x - 0.18, bliss, width=0.35, color=color_bliss,
-                edgecolor="white", linewidth=0.4, label="Bliss / Joy", alpha=0.9)
+                edgecolor="white", linewidth=0.8, label="Bliss / Joy", alpha=0.95, zorder=2)
         ax1b = ax1.twinx()
-        ax1b.plot(x, mod, color=color_mod, marker="o", markersize=5,
-                  linewidth=2, label="Modularity (DMN)")
+        for lw, a in [(2, 0.9), (5, 0.3), (8, 0.1)]:
+            ax1b.plot(x, mod, color=color_mod, marker="o" if lw==2 else "", markersize=5,
+                      linewidth=lw, label="Modularity (DMN)" if lw==2 else "", alpha=a, zorder=3)
         ax1.set_xlabel("Jhana State", color=SOFT_WHITE, fontsize=10)
         ax1.set_ylabel("Bliss Rating", color=color_bliss, fontsize=10)
         ax1b.set_ylabel("Modularity Q", color=color_mod, fontsize=10)
@@ -343,7 +360,7 @@ class JhanaNeurophenomenology(Scene):
         for sp in ax1b.spines.values():
             sp.set_color(DIM_GREY); sp.set_linewidth(0.4)
         ax1.set_title("↑ Bliss  →  ↓ Modularity", color=SOFT_WHITE,
-                      fontsize=11, pad=6)
+                      fontsize=11, pad=8)
         ax1.set_ylim(0, 10)
         ax1b.set_ylim(0.2, 0.8)
 
@@ -351,10 +368,11 @@ class JhanaNeurophenomenology(Scene):
         ax2.set_facecolor("none")
         color_gfc = EMERALD
         ax2.bar(x - 0.18, bliss, width=0.35, color=color_bliss,
-                edgecolor="white", linewidth=0.4, label="Bliss / Joy", alpha=0.9)
+                edgecolor="white", linewidth=0.8, label="Bliss / Joy", alpha=0.95, zorder=2)
         ax2b = ax2.twinx()
-        ax2b.plot(x, gfc, color=color_gfc, marker="s", markersize=5,
-                  linewidth=2, label="GFC (DMN)")
+        for lw, a in [(2, 0.9), (5, 0.3), (8, 0.1)]:
+            ax2b.plot(x, gfc, color=color_gfc, marker="s" if lw==2 else "", markersize=5,
+                      linewidth=lw, label="GFC (DMN)" if lw==2 else "", alpha=a, zorder=3)
         ax2.set_xlabel("Jhana State", color=SOFT_WHITE, fontsize=10)
         ax2.set_ylabel("Bliss Rating", color=color_bliss, fontsize=10)
         ax2b.set_ylabel("GFC", color=color_gfc, fontsize=10)
@@ -368,34 +386,40 @@ class JhanaNeurophenomenology(Scene):
         for sp in ax2b.spines.values():
             sp.set_color(DIM_GREY); sp.set_linewidth(0.4)
         ax2.set_title("↑ Bliss  →  ↑ Global Connectivity", color=SOFT_WHITE,
-                      fontsize=11, pad=6)
+                      fontsize=11, pad=8)
         ax2.set_ylim(0, 10)
         ax2b.set_ylim(0.15, 0.7)
 
         fig.suptitle(
             "Subjective 'Bliss' Predicts Objective Brain Network Changes",
-            color=EMERALD, fontsize=12, y=1.02, weight="bold",
+            color=EMERALD, fontsize=12, y=1.04, weight="bold",
         )
-        plt.tight_layout(rect=[0, 0, 1, 0.96])
+        plt.tight_layout(rect=[0, 0, 1, 0.94])
         result_img = _mpl_img(fig)
         result_img.scale_to_fit_width(12)
-        result_img.next_to(hdr4, DOWN, buff=0.2)
+        # Apply 2.5D tilt
+        result_img.rotate(axis=RIGHT, angle=12*DEGREES).rotate(axis=UP, angle=6*DEGREES)
+        result_img.next_to(hdr4, DOWN, buff=0.5)
 
         # p-value badge
         p_badge = VGroup(
-            RoundedRectangle(corner_radius=0.12, width=3.8, height=0.55,
+            RoundedRectangle(corner_radius=0.12, width=4.2, height=0.6,
                              fill_color="#002200", fill_opacity=0.9,
                              stroke_color=EMERALD, stroke_width=2),
             Text("ρ = 0.83   p < 0.01  (FDR-corrected)",
-                 font_size=16, color=EMERALD, weight=BOLD),
+                 font_size=18, color=EMERALD, weight=BOLD),
         )
         p_badge[1].move_to(p_badge[0])
-        p_badge.next_to(result_img, DOWN, buff=0.2)
+        p_badge.next_to(result_img, DOWN, buff=0.4)
+        
+        # 2.5D tilt for the badge as well
+        p_badge.rotate(axis=RIGHT, angle=12*DEGREES).rotate(axis=UP, angle=6*DEGREES)
 
         cite = Text(
             "Chowdhury et al. 2025 · NeuroImage 305 · Jhana Meditation",
-            font_size=13, color=DIM_GREY,
-        ).next_to(p_badge, DOWN, buff=0.15)
+            font_size=14, color=DIM_GREY,
+        ).next_to(p_badge, DOWN, buff=0.2)
+        cite.rotate(axis=RIGHT, angle=12*DEGREES).rotate(axis=UP, angle=6*DEGREES)
 
         # --- animate ---
         self.play(FadeIn(hdr4, shift=DOWN * 0.2), run_time=0.4)
@@ -403,4 +427,4 @@ class JhanaNeurophenomenology(Scene):
         self.wait(0.3)
         self.play(FadeIn(p_badge, scale=1.2), run_time=0.5)
         self.play(FadeIn(cite), run_time=0.3)
-        self.wait(2.5)
+        self.wait(3.0)
