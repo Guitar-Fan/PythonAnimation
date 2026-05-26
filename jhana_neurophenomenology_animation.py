@@ -189,7 +189,7 @@ class JhanaNeurophenomenology(Scene):
             fontsize=11, color="white",
         )
         ax.set_xlabel("Spearman ρ", fontsize=12, color="white")
-        ax.set_xlim(-1, 1)
+        ax.set_xlim(-1.35, 1.35)
         ax.axvline(0, color="white", linewidth=0.5, linestyle="--")
         ax.tick_params(colors="white", labelsize=10)
         for spine in ax.spines.values():
@@ -197,10 +197,12 @@ class JhanaNeurophenomenology(Scene):
             spine.set_linewidth(0.5)
 
         for i, (v, p) in enumerate(zip(CORR_VALUES, CORR_PVALS)):
-            offset = 0.05 if v > 0 else -0.05
-            ha = "left" if v > 0 else "right"
-            ax.text(v + offset, i, f"ρ={v:+.2f} {p}", va="center",
-                    ha=ha, fontsize=9, color="white", weight="bold")
+            if v > 0:
+                ax.text(v + 0.04, i, f"ρ={v:+.2f} {p}", va="center",
+                        ha="left", fontsize=9, color="white", weight="bold")
+            else:
+                ax.text(v - 0.04, i, f"ρ={v:+.2f} {p}", va="center",
+                        ha="right", fontsize=9, color="white", weight="bold")
 
         ax.set_title(
             "Phenomenology ↔ fMRI Correlations (Chowdhury et al. 2025)",
